@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface: var(--th-surface);
+  --color-surface-secondary: var(--th-surface-secondary);
+  --color-surface-tertiary: var(--th-surface-tertiary);
+  --color-border: var(--th-border);
+  --color-border-hover: var(--th-border-hover);
+  --color-text-primary: var(--th-text-primary);
+  --color-text-secondary: var(--th-text-secondary);
+  --color-text-muted: var(--th-text-muted);
+  --color-accent: #6366f1;
+  --color-accent-hover: #818cf8;
+  --color-accent-muted: rgba(99, 102, 241, 0.15);
+  --color-success: #22c55e;
+  --color-success-muted: rgba(34, 197, 94, 0.15);
+  --color-warning: #f59e0b;
+  --color-warning-muted: rgba(245, 158, 11, 0.15);
+  --color-danger: #ef4444;
+  --color-danger-muted: rgba(239, 68, 68, 0.15);
+}
+
+:root {
+  --th-surface: #0f1117;
+  --th-surface-secondary: #1a1d27;
+  --th-surface-tertiary: #242836;
+  --th-border: #2e3348;
+  --th-border-hover: #4a5068;
+  --th-text-primary: #f0f2f5;
+  --th-text-secondary: #8b92a8;
+  --th-text-muted: #5c6380;
+}
+
+[data-theme="light"] {
+  --th-surface: #f8f9fb;
+  --th-surface-secondary: #ffffff;
+  --th-surface-tertiary: #f0f1f4;
+  --th-border: #e2e4ea;
+  --th-border-hover: #c8cbd4;
+  --th-text-primary: #111827;
+  --th-text-secondary: #4b5563;
+  --th-text-muted: #9ca3af;
+}
+
+body {
+  margin: 0;
+  background-color: var(--th-surface);
+  color: var(--th-text-primary);
+  font-family: 'Geist', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+/* Custom easing curves (Emil Kowalski) */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Button press feedback */
+button {
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ReactFlow overrides */
+.react-flow__minimap {
+  background-color: var(--th-surface-secondary) !important;
+  border: 1px solid var(--th-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  overflow: hidden !important;
+}
+
+.react-flow__minimap svg {
+  background-color: var(--th-surface-tertiary) !important;
+}
+
+.react-flow__minimap-mask {
+  fill: var(--th-surface) !important;
+  fill-opacity: 0.7 !important;
+  stroke: var(--color-accent) !important;
+  stroke-width: 1 !important;
+  stroke-opacity: 0.5 !important;
+}
+
+.react-flow__minimap-node {
+  fill: var(--color-accent) !important;
+  stroke: var(--color-accent-hover) !important;
+  stroke-width: 1 !important;
+  rx: 6 !important;
+  ry: 6 !important;
+}
+
+.react-flow__background {
+  background-color: var(--th-surface) !important;
+}
+
+.react-flow__controls {
+  border-radius: 0.75rem !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+}
+
+.react-flow__controls button {
+  background-color: var(--th-surface-secondary) !important;
+  border-color: var(--th-border) !important;
+  color: var(--th-text-secondary) !important;
+}
+
+.react-flow__controls button:hover {
+  background-color: var(--th-surface-tertiary) !important;
+  color: var(--th-text-primary) !important;
+}
+
+.react-flow__controls button svg {
+  fill: currentColor !important;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
