@@ -36,12 +36,16 @@ export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
 
   const storeNodes = useDiagramStore((s) => s.nodes)
   const storeEdges = useDiagramStore((s) => s.edges)
+  const validationState = useDiagramStore((s) => s.validationState)
   const storeSetNodes = useDiagramStore((s) => s.setNodes)
   const storeSetEdges = useDiagramStore((s) => s.setEdges)
+  const setValidationState = useDiagramStore((s) => s.setValidationState)
   const pushHistory = useDiagramStore((s) => s.pushHistory)
   const undo = useDiagramStore((s) => s.undo)
   const redo = useDiagramStore((s) => s.redo)
   const deleteSelected = useDiagramStore((s) => s.deleteSelected)
+
+  const isValidated = validationState === 'success'
 
   // Sync store → local (for undo/redo triggering from toolbar)
   useEffect(() => {
@@ -51,6 +55,18 @@ export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
   useEffect(() => {
     setEdges(storeEdges as AppEdge[])
   }, [storeEdges, setEdges])
+
+  // Update edge appearance when validation state changes
+  useEffect(() => {
+    setEdges((eds) =>
+      eds.map((e) => ({
+        ...e,
+        type: 'smoothstep',
+        animated: !isValidated,
+        style: { stroke: isValidated ? '#22c55e' : '#6366f1', strokeWidth: 2 },
+      })),
+    )
+  }, [isValidated, setEdges])
 
   // When nodes change locally (drag, select), sync selection to store
   const handleNodesChange = useCallback(
@@ -91,8 +107,9 @@ export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
         storeSetEdges(updated)
         return updated
       })
+      setValidationState('idle')
     },
-    [setEdges, pushHistory, storeSetEdges],
+    [setEdges, pushHistory, storeSetEdges, setValidationState],
   )
 
   const onDragOver = useCallback((event: React.DragEvent) => {
@@ -131,8 +148,9 @@ export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
         storeSetNodes(updated)
         return updated
       })
+      setValidationState('idle')
     },
-    [setNodes, pushHistory, storeSetNodes],
+    [setNodes, pushHistory, storeSetNodes, setValidationState],
   )
 
   const onInit = useCallback((instance: ReactFlowInstance<AppNode, AppEdge>) => {
@@ -175,11 +193,18 @@ export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
         onDragOver={onDragOver}
         onDrop={onDrop}
         onNodeClick={handleNodeClick}
+        onEdgeClick={() => onNodeSelect(null)}
         onPaneClick={handlePaneClick}
         nodeTypes={nodeTypes}
         proOptions={{ hideAttribution: true }}
         className="bg-surface"
-        defaultEdgeOptions={{ animated: true, style: { stroke: '#6366f1', strokeWidth: 2 } }}
+        defaultEdgeOptions={{
+          type: 'smoothstep',
+          animated: !isValidated,
+          style: { stroke: isValidated ? '#22c55e' : '#6366f1', strokeWidth: 2 },
+        }}
+        edgesFocusable
+        edgesReconnectable
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode="Meta"

@@ -38,8 +38,8 @@ export const useDiagramStore = create<DiagramStore>((set, get) => ({
   validationState: 'idle',
   validationErrors: [],
 
-  setNodes: (nodes) => set({ nodes, validationState: 'idle' }),
-  setEdges: (edges) => set({ edges, validationState: 'idle' }),
+  setNodes: (nodes) => set({ nodes }),
+  setEdges: (edges) => set({ edges }),
 
   pushHistory: () => {
     const { nodes, edges, past } = get()

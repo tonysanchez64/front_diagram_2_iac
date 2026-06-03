@@ -116,6 +116,7 @@ const RESOURCE_FIELDS: Record<string, FieldDef[]> = {
 export function NodePropertiesPanel({ node, onClose }: NodePropertiesPanelProps) {
   const nodes = useDiagramStore((s) => s.nodes)
   const setNodes = useDiagramStore((s) => s.setNodes)
+  const setValidationState = useDiagramStore((s) => s.setValidationState)
 
   const currentNode = node ? nodes.find((n) => n.id === node.id) : null
   const nodeData = (currentNode?.data ?? {}) as Record<string, unknown>
@@ -138,6 +139,7 @@ export function NodePropertiesPanel({ node, onClose }: NodePropertiesPanelProps)
         n.id === currentNode.id ? { ...n, data: updatedData } : n,
       ),
     )
+    setValidationState('idle')
   }
 
   return (
