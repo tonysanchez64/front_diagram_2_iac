@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="112" viewBox="0 0 360 112" role="img" aria-labelledby="title desc">
+  <title id="title">Diagram2IaC — Terminal</title>
+  <desc id="desc">A compact d2i terminal mark beside the Diagram2IaC wordmark.</desc>
+  <rect width="360" height="112" rx="18" fill="#0B1017"/>
+  <g transform="translate(24 24)">
+    <rect width="70" height="64" rx="12" fill="#111923" stroke="#3D536E" stroke-width="2"/>
+    <text x="11" y="41" fill="#F2F7FB" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="25" font-weight="600">d<tspan fill="#3B9EFF">2</tspan>i</text>
+    <path d="M53 22L62 32L53 42" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="112" y="64" fill="#F2F7FB" font-family="IBM Plex Sans, Inter, system-ui, sans-serif" font-size="31" font-weight="650" letter-spacing="-1.2">diagram<tspan fill="#3B9EFF">2</tspan>iac</text>
+  <text x="114" y="84" fill="#718196" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">GRAPH COMPILED TO CLOUD</text>
+</svg>

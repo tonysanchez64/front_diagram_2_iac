@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="112" viewBox="0 0 360 112" role="img" aria-labelledby="title desc">
+  <title id="title">Diagram2IaC — Topology 2</title>
+  <desc id="desc">A topology path shaped like the number two beside the Diagram2IaC wordmark.</desc>
+  <rect width="360" height="112" rx="18" fill="#0B1017"/>
+  <g transform="translate(25 24)">
+    <path d="M10 10H45C53 10 58 15 58 23V29C58 35 55 39 49 42L14 60H58" fill="none" stroke="#3B9EFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="4" y="4" width="12" height="12" rx="3" fill="#0B1017" stroke="#67B4FF" stroke-width="3"/>
+    <rect x="52" y="32" width="12" height="12" rx="3" fill="#0B1017" stroke="#67B4FF" stroke-width="3"/>
+    <rect x="52" y="54" width="12" height="12" rx="3" fill="#0B1017" stroke="#22C55E" stroke-width="3"/>
+  </g>
+  <text x="112" y="64" fill="#F2F7FB" font-family="IBM Plex Sans, Inter, system-ui, sans-serif" font-size="31" font-weight="650" letter-spacing="-1.2">diagram<tspan fill="#3B9EFF">2</tspan>iac</text>
+  <text x="114" y="84" fill="#718196" font-family="IBM Plex Sans, Inter, system-ui, sans-serif" font-size="11" letter-spacing="1.5">DESIGN · VALIDATE · DEPLOY</text>
+</svg>

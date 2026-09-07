@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="112" viewBox="0 0 360 112" role="img" aria-labelledby="title desc">
+  <title id="title">Diagram2IaC — Blueprint</title>
+  <desc id="desc">A blueprint grid with a validated topology beside the Diagram2IaC wordmark.</desc>
+  <rect width="360" height="112" rx="18" fill="#0B1017"/>
+  <g transform="translate(24 20)">
+    <rect width="72" height="72" rx="13" fill="#111923" stroke="#3D536E" stroke-width="2"/>
+    <path d="M18 8V64M36 8V64M54 8V64M8 18H64M8 36H64M8 54H64" stroke="#253448" stroke-width="1"/>
+    <path d="M17 19H48V37H28V54H55" fill="none" stroke="#3B9EFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="17" cy="19" r="5" fill="#0B1017" stroke="#67B4FF" stroke-width="3"/>
+    <path d="M48 56L53 61L63 49" fill="none" stroke="#22C55E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="112" y="64" fill="#F2F7FB" font-family="IBM Plex Sans, Inter, system-ui, sans-serif" font-size="31" font-weight="650" letter-spacing="-1.2">diagram<tspan fill="#3B9EFF">2</tspan>iac</text>
+  <text x="114" y="84" fill="#718196" font-family="IBM Plex Sans, Inter, system-ui, sans-serif" font-size="11" letter-spacing="1.4">VISUAL INFRASTRUCTURE WORKBENCH</text>
+</svg>

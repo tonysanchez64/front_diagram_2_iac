@@ -1,144 +1,176 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { FolderKanban, FileCode2, Cloud, Rocket, ArrowRight, Plus } from 'lucide-react'
+import {
+  ArrowRight,
+  Cloud,
+  FolderKanban,
+  Plus,
+  Server,
+} from 'lucide-react'
 import { useProjectStore } from '@/stores/project-store'
+import { useTargetStore } from '@/stores/target-store'
 
-const STAGGER_DELAY = 0.06
 const EASE = [0.23, 1, 0.32, 1] as const
 
 export function DashboardPage() {
-  const projects = useProjectStore((s) => s.projects)
+  const projects = useProjectStore((state) => state.projects)
+  const projectStatus = useProjectStore((state) => state.status)
+  const targets = useTargetStore((state) => state.targets)
+  const loadTargets = useTargetStore((state) => state.loadTargets)
   const navigate = useNavigate()
 
-  const totalDiagrams = projects.reduce((acc, p) => acc + p.diagrams.length, 0)
-  const deployedCount = projects.filter((p) => p.status === 'deployed').length
-  const recentProjects = projects.slice(0, 3)
+  useEffect(() => {
+    void loadTargets()
+  }, [loadTargets])
 
-  const stats = [
-    { label: 'Projects', value: projects.length, icon: FolderKanban, color: 'text-accent' },
-    { label: 'Diagrams', value: totalDiagrams, icon: FileCode2, color: 'text-accent' },
-    { label: 'Providers', value: projects.length > 0 ? 1 : 0, icon: Cloud, color: 'text-accent' },
-    { label: 'Deployed', value: deployedCount, icon: Rocket, color: 'text-success' },
-  ]
+  const recentProjects = projects.slice(0, 4)
+  const apiReady = projectStatus === 'success'
+  const apiStatus =
+    projectStatus === 'error'
+      ? 'Unavailable'
+      : apiReady
+        ? 'Connected'
+        : 'Checking connection'
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <div className="page-shell max-w-6xl">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: EASE }}
-        className="mb-8"
+        className="page-heading flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"
       >
-        <h1 className="text-2xl font-bold text-text-primary">Dashboard</h1>
-        <p className="text-sm text-text-secondary mt-1">
-          Overview of your infrastructure projects.
-        </p>
+        <div className="min-w-0 max-w-full">
+          <h1>Infrastructure workspace</h1>
+          <p className="max-w-full break-words">
+            Build diagrams against the exact resource contract your API can deploy.
+          </p>
+        </div>
+        <button onClick={() => navigate('/projects')} className="primary-button">
+          <Plus size={15} />
+          New project
+        </button>
       </motion.div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-        {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: i * STAGGER_DELAY, ease: EASE }}
-            className="bg-surface-secondary border border-border rounded-xl p-5 transition-[border-color] duration-200 hover:border-border-hover"
-            style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-accent-muted">
-                <stat.icon size={16} className={stat.color} />
-              </div>
-              <span className="text-xs font-medium text-text-muted uppercase tracking-wide">
-                {stat.label}
-              </span>
-            </div>
-            <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
-          </motion.div>
-        ))}
-      </div>
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.08, ease: EASE }}
+        className="readiness-strip"
+      >
+        <ReadinessStep
+          icon={Server}
+          label="API connection"
+          value={apiStatus}
+          ready={apiReady}
+        />
+        <ReadinessStep
+          icon={Cloud}
+          label="AWS target"
+          value={targets.length > 0 ? `${targets.length} registered` : 'Required before deploy'}
+          ready={targets.length > 0}
+        />
+        <ReadinessStep
+          icon={FolderKanban}
+          label="Projects"
+          value={projects.length > 0 ? `${projects.length} available` : 'Create the first project'}
+          ready={projects.length > 0}
+        />
+      </motion.section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <motion.div
+      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.3, ease: EASE }}
-          className="lg:col-span-2 bg-surface-secondary border border-border rounded-xl p-6"
+          transition={{ duration: 0.4, delay: 0.14, ease: EASE }}
         >
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-base font-semibold text-text-primary">Recent Projects</h2>
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-text-primary">Recent projects</h2>
+              <p className="mt-1 text-xs text-text-muted">Continue from the last infrastructure boundary.</p>
+            </div>
             <button
               onClick={() => navigate('/projects')}
-              className="flex items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-accent transition-colors duration-200"
+              className="text-button hidden shrink-0 sm:inline-flex"
             >
               View all
-              <ArrowRight size={12} />
+              <ArrowRight size={13} />
             </button>
           </div>
 
           {recentProjects.length === 0 ? (
-            <div className="text-center py-10">
-              <p className="text-sm text-text-muted mb-4">No projects yet.</p>
-              <button
-                onClick={() => navigate('/projects')}
-                className="px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-hover transition-colors duration-200"
-              >
-                Create your first project
-              </button>
-            </div>
+            <button onClick={() => navigate('/projects')} className="empty-action">
+              <span className="resource-icon">
+                <Plus size={18} />
+              </span>
+              <span>
+                <strong>Create the first project</strong>
+                <small>Projects contain the diagrams that will be validated and deployed.</small>
+              </span>
+              <ArrowRight size={16} />
+            </button>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border border-y border-border">
               {recentProjects.map((project) => (
-                <div
+                <button
                   key={project.id}
                   onClick={() => navigate(`/projects/${project.id}`)}
-                  className="flex items-center justify-between p-3.5 rounded-lg cursor-pointer hover:bg-surface-tertiary transition-colors duration-200"
-                  style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
+                  className="project-list-row"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-accent-muted">
-                      <FolderKanban size={14} className="text-accent" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-text-primary">{project.name}</p>
-                      <p className="text-xs text-text-muted">
-                        {project.diagrams.length} diagram{project.diagrams.length !== 1 && 's'}
-                      </p>
-                    </div>
+                  <div className="resource-icon">
+                    <FolderKanban size={16} />
                   </div>
-                  <span className="text-xs text-text-muted capitalize">{project.status}</span>
-                </div>
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="truncate text-sm font-medium text-text-primary">{project.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-text-muted">{project.description}</p>
+                  </div>
+                  <span className="hidden text-xs text-text-muted sm:inline">Open</span>
+                  <ArrowRight size={15} className="hidden text-text-muted sm:block" />
+                </button>
               ))}
             </div>
           )}
-        </motion.div>
+        </motion.section>
 
-        <motion.div
+        <motion.aside
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.36, ease: EASE }}
-          className="bg-surface-secondary border border-border rounded-xl p-6"
+          transition={{ duration: 0.4, delay: 0.2, ease: EASE }}
+          className="workflow-note"
         >
-          <h2 className="text-base font-semibold text-text-primary mb-5">Quick Actions</h2>
-          <div className="space-y-2">
-            <button
-              onClick={() => navigate('/projects')}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left bg-accent-muted hover:bg-accent/20 transition-colors duration-200"
-              style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
-            >
-              <Plus size={16} className="text-accent" />
-              <span className="text-sm font-medium text-accent">New Project</span>
-            </button>
-            <button
-              onClick={() => navigate('/settings')}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left hover:bg-surface-tertiary transition-colors duration-200"
-              style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
-            >
-              <Cloud size={16} className="text-text-muted" />
-              <span className="text-sm font-medium text-text-secondary">Configure defaults</span>
-            </button>
-          </div>
-        </motion.div>
+          <h2>Deployment path</h2>
+          <ol>
+            <li><span>1</span> Draw supported AWS resources</li>
+            <li><span>2</span> Save and validate dependencies</li>
+            <li><span>3</span> Choose an encrypted AWS target</li>
+            <li><span>4</span> Deploy and inspect provider activity</li>
+          </ol>
+        </motion.aside>
+      </div>
+    </div>
+  )
+}
+
+function ReadinessStep({
+  icon: Icon,
+  label,
+  value,
+  ready,
+}: {
+  icon: typeof Server
+  label: string
+  value: string
+  ready: boolean
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <div className={`resource-icon ${ready ? 'text-success' : 'text-warning'}`}>
+        <Icon size={16} />
+      </div>
+      <div className="min-w-0">
+        <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-text-muted">{label}</p>
+        <p className="truncate text-sm font-medium text-text-primary">{value}</p>
       </div>
     </div>
   )

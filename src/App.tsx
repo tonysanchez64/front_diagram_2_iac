@@ -5,6 +5,7 @@ import { DashboardPage } from '@/pages/dashboard'
 import { ProjectsPage } from '@/pages/projects'
 import { ProjectDetailPage } from '@/pages/project-detail'
 import { SettingsPage } from '@/pages/settings'
+import { TargetsPage } from '@/pages/targets'
 
 const DiagramPage = lazy(() =>
   import('@/pages/diagram-page').then((m) => ({ default: m.DiagramPage })),
@@ -29,6 +30,7 @@ export default function App() {
           <Route index element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+          <Route path="targets" element={<TargetsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route

@@ -1,11 +1,27 @@
 import { useState } from 'react'
-import { Search, ChevronDown, ChevronRight } from 'lucide-react'
+import { Search, ChevronDown, ChevronRight, LockKeyhole, X } from 'lucide-react'
 import { useAwsResources } from '@/hooks/use-aws-resources'
 import { AwsIcon } from '@/components/shared/aws-icon'
+import { useDiagramStore } from '@/stores/diagram-store'
+import type { AwsResourceDefinition } from '@/domain/aws-resources'
+import type { DiagramNode } from '@/types'
 
-export function ResourcePalette() {
+interface ResourcePaletteProps {
+  disabled?: boolean
+  open?: boolean
+  onClose?: () => void
+}
+
+export function ResourcePalette({
+  disabled = false,
+  open = false,
+  onClose,
+}: ResourcePaletteProps) {
   const { categories, getByCategory } = useAwsResources()
   const [search, setSearch] = useState('')
+  const nodes = useDiagramStore((state) => state.nodes)
+  const setNodes = useDiagramStore((state) => state.setNodes)
+  const pushHistory = useDiagramStore((state) => state.pushHistory)
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
     new Set(categories),
   )
@@ -20,14 +36,64 @@ export function ResourcePalette() {
   }
 
   function onDragStart(event: React.DragEvent, resourceId: string, label: string, icon: string) {
+    if (disabled) {
+      event.preventDefault()
+      return
+    }
     event.dataTransfer.setData('application/reactflow', JSON.stringify({ resourceId, label, icon }))
     event.dataTransfer.effectAllowed = 'move'
   }
 
+  function addResource(resource: AwsResourceDefinition) {
+    if (disabled) return
+    const index = nodes.length
+    const node: DiagramNode = {
+      id: nextNodeId(resource.id, nodes),
+      type: 'awsResource',
+      position: {
+        x: 80 + (index % 3) * 190,
+        y: 80 + Math.floor(index / 3) * 130,
+      },
+      data: {
+        label: resource.label,
+        icon: resource.icon,
+        resourceType: resource.id,
+      },
+    }
+
+    pushHistory()
+    setNodes([...nodes, node])
+  }
+
   return (
-    <aside className="w-64 bg-surface-secondary border-r border-border flex flex-col h-full">
+    <aside className={`resource-palette ${open ? 'resource-palette-open' : ''}`}>
       <div className="p-4 border-b border-border">
-        <h2 className="text-sm font-semibold text-text-primary mb-3">AWS Resources</h2>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-text-primary">Deployable resources</h2>
+            <p className="mt-1 text-[11px] leading-4 text-text-muted">
+              Drag or select a resource. Connections point to its dependency.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button editor-panel-close"
+            title="Close resources"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        {disabled ? (
+          <div className="editor-lock-note">
+            <LockKeyhole size={13} />
+            Editing is locked in this state.
+          </div>
+        ) : (
+          <p className="mt-1 text-[11px] leading-4 text-text-muted">
+            Add resources from the supported MVP contract.
+          </p>
+        )}
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
@@ -62,21 +128,30 @@ export function ResourcePalette() {
               {isExpanded && (
                 <div className="space-y-0.5 ml-2">
                   {resources.map((resource) => (
-                    <div
+                    <button
+                      type="button"
                       key={resource.id}
-                      draggable
+                      draggable={!disabled}
+                      disabled={disabled}
                       onDragStart={(e) => onDragStart(e, resource.id, resource.label, resource.icon)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-grab hover:bg-surface-tertiary active:cursor-grabbing transition-colors group"
+                      onClick={() => addResource(resource)}
+                      title={`Add ${resource.label}`}
+                      className="group block w-full cursor-grab rounded-lg px-3 py-2.5 text-left hover:bg-surface-tertiary active:cursor-grabbing transition-colors"
                     >
-                      <AwsIcon
-                        icon={resource.icon}
-                        size={16}
-                        className="text-text-muted group-hover:text-accent transition-colors"
-                      />
-                      <span className="text-xs text-text-secondary group-hover:text-text-primary transition-colors">
-                        {resource.label}
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-2.5">
+                        <AwsIcon
+                          icon={resource.icon}
+                          size={16}
+                          className="text-text-muted group-hover:text-accent transition-colors"
+                        />
+                        <span className="text-xs font-medium text-text-secondary group-hover:text-text-primary transition-colors">
+                          {resource.label}
+                        </span>
+                      </div>
+                      <p className="ml-[26px] mt-1 text-[10px] leading-4 text-text-muted">
+                        {resource.description}
+                      </p>
+                    </button>
                   ))}
                 </div>
               )}
@@ -86,4 +161,12 @@ export function ResourcePalette() {
       </div>
     </aside>
   )
+}
+
+function nextNodeId(resourceId: string, nodes: DiagramNode[]): string {
+  let suffix = nodes.length + 1
+  while (nodes.some((node) => node.id === `${resourceId}-${suffix}`)) {
+    suffix += 1
+  }
+  return `${resourceId}-${suffix}`
 }

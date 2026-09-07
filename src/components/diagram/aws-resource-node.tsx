@@ -1,6 +1,8 @@
 import { memo } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { AlertCircle } from 'lucide-react'
 import { AwsIcon } from '@/components/shared/aws-icon'
+import { useDiagramStore } from '@/stores/diagram-store'
 
 interface AwsNodeData {
   label: string
@@ -9,16 +11,27 @@ interface AwsNodeData {
   [key: string]: unknown
 }
 
-export const AwsResourceNode = memo(function AwsResourceNode({ data, selected }: NodeProps) {
+export const AwsResourceNode = memo(function AwsResourceNode({ id, data, selected }: NodeProps) {
   const { label, icon } = data as AwsNodeData
+  const hasValidationError = useDiagramStore((state) =>
+    state.validationErrors.some((error) => error.nodeId === id),
+  )
 
   return (
     <div
-      className={`px-4 py-3 rounded-xl border bg-surface-secondary shadow-lg min-w-[140px] transition-all ${
-        selected ? 'border-accent shadow-accent/20' : 'border-border hover:border-border-hover'
+      className={`relative px-4 py-3 rounded-xl border bg-surface-secondary shadow-lg min-w-[156px] transition-all ${
+        hasValidationError
+          ? 'border-danger shadow-danger/10'
+          : selected
+            ? 'border-accent shadow-accent/20'
+            : 'border-border hover:border-border-hover'
       }`}
     >
-      <Handle type="target" position={Position.Top} className="!bg-accent !border-surface-secondary !w-2.5 !h-2.5" />
+      <Handle
+        type="target"
+        position={Position.Right}
+        className="diagram-handle diagram-handle-target"
+      />
       <div className="flex items-center gap-2.5">
         <div className="p-2 rounded-lg bg-accent-muted">
           <AwsIcon icon={icon} size={18} className="text-accent" />
@@ -30,7 +43,16 @@ export const AwsResourceNode = memo(function AwsResourceNode({ data, selected }:
           <p className="text-sm font-medium text-text-primary">{label as string}</p>
         </div>
       </div>
-      <Handle type="source" position={Position.Bottom} className="!bg-accent !border-surface-secondary !w-2.5 !h-2.5" />
+      {hasValidationError && (
+        <div className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-danger text-white shadow-md">
+          <AlertCircle size={12} />
+        </div>
+      )}
+      <Handle
+        type="source"
+        position={Position.Left}
+        className="diagram-handle diagram-handle-source"
+      />
     </div>
   )
 })

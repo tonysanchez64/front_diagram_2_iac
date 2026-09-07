@@ -1,91 +1,79 @@
+import { Moon, ShieldCheck, Sun } from 'lucide-react'
+import { useAuth } from 'react-oidc-context'
+import { useThemeStore } from '@/stores/theme-store'
+
 export function SettingsPage() {
+  const auth = useAuth()
+  const { theme, toggle } = useThemeStore()
+  const profile = auth.user?.profile
+
   return (
-    <div className="p-8 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-text-primary mb-2">Settings</h1>
-      <p className="text-sm text-text-secondary mb-8">
-        Application-wide configuration and preferences.
-      </p>
+    <div className="page-shell max-w-4xl">
+      <div className="page-heading">
+        <h1>Settings</h1>
+        <p>Account and interface preferences for this browser.</p>
+      </div>
 
-      <div className="space-y-6">
-        <section className="p-6 bg-surface-secondary border border-border rounded-xl">
-          <h2 className="text-base font-semibold text-text-primary mb-4">Defaults</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">
-                Default AWS Region
-              </label>
-              <select className="w-full px-4 py-2.5 bg-surface-tertiary border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-accent transition-colors">
-                <option value="us-east-1">US East (N. Virginia)</option>
-                <option value="us-west-2">US West (Oregon)</option>
-                <option value="eu-west-1">EU (Ireland)</option>
-                <option value="eu-central-1">EU (Frankfurt)</option>
-                <option value="ap-southeast-1">Asia Pacific (Singapore)</option>
-                <option value="ap-northeast-1">Asia Pacific (Tokyo)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">
-                Default IaC Output Format
-              </label>
-              <select className="w-full px-4 py-2.5 bg-surface-tertiary border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-accent transition-colors">
-                <option value="terraform">Terraform (HCL)</option>
-                <option value="cloudformation">CloudFormation (YAML)</option>
-                <option value="pulumi">Pulumi (TypeScript)</option>
-              </select>
-            </div>
+      <div className="space-y-4">
+        <section className="settings-section">
+          <div>
+            <h2>Appearance</h2>
+            <p>Choose the theme used across the dashboard and diagram editor.</p>
           </div>
+          <button onClick={toggle} className="secondary-button">
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            Switch to {theme === 'dark' ? 'light' : 'dark'} mode
+          </button>
         </section>
 
-        <section className="p-6 bg-surface-secondary border border-border rounded-xl">
-          <h2 className="text-base font-semibold text-text-primary mb-4">Editor</h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-text-primary">Auto-save diagrams</p>
-                <p className="text-xs text-text-muted">Automatically save canvas changes every 30 seconds</p>
-              </div>
-              <Toggle defaultChecked />
+        <section className="settings-section items-start">
+          <div>
+            <div className="mb-2 flex items-center gap-2">
+              <ShieldCheck size={17} className="text-success" />
+              <h2>Administrator account</h2>
             </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-text-primary">Show minimap</p>
-                <p className="text-xs text-text-muted">Display a minimap in the diagram editor</p>
-              </div>
-              <Toggle defaultChecked />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-text-primary">Snap to grid</p>
-                <p className="text-xs text-text-muted">Align nodes to a grid when dragging</p>
-              </div>
-              <Toggle />
-            </div>
+            <p>Your identity and session are managed by Zitadel.</p>
           </div>
+          <dl className="w-full max-w-sm space-y-3 text-sm">
+            <ProfileRow label="Name" value={claim(profile?.name) ?? 'Not provided'} />
+            <ProfileRow label="Email" value={claim(profile?.email) ?? 'Not provided'} />
+            <ProfileRow label="Subject" value={claim(profile?.sub) ?? 'Not provided'} mono />
+          </dl>
         </section>
 
-        <section className="p-6 bg-surface-secondary border border-border rounded-xl">
-          <h2 className="text-base font-semibold text-text-primary mb-4">About</h2>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-text-secondary">Version</span>
-              <span className="text-text-primary font-mono">0.1.0-beta</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-text-secondary">Backend</span>
-              <span className="text-text-primary font-mono">Go (auto-connected)</span>
-            </div>
+        <section className="settings-section">
+          <div>
+            <h2>Application</h2>
+            <p>The frontend only exposes functionality supported by the connected Go API.</p>
           </div>
+          <span className="rounded-md border border-border px-2.5 py-1 font-mono text-xs text-text-secondary">
+            v0.1.0
+          </span>
         </section>
       </div>
     </div>
   )
 }
 
-function Toggle({ defaultChecked = false }: { defaultChecked?: boolean }) {
+function ProfileRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string
+  value: string
+  mono?: boolean
+}) {
   return (
-    <label className="relative inline-flex items-center cursor-pointer">
-      <input type="checkbox" defaultChecked={defaultChecked} className="sr-only peer" />
-      <div className="w-9 h-5 bg-surface-tertiary border border-border rounded-full peer peer-checked:bg-accent peer-checked:border-accent transition-colors after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-transform peer-checked:after:translate-x-4" />
-    </label>
+    <div className="flex items-start justify-between gap-6 border-b border-border pb-3 last:border-0 last:pb-0">
+      <dt className="text-text-muted">{label}</dt>
+      <dd className={`break-all text-right text-text-primary ${mono ? 'font-mono text-xs' : ''}`}>
+        {value}
+      </dd>
+    </div>
   )
+}
+
+function claim(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
 }

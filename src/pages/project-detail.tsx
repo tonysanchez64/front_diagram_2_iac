@@ -1,25 +1,83 @@
-import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowLeft, Plus, FileCode2, Settings2, Calendar } from 'lucide-react'
+import { ArrowLeft, FileCode2, Loader2, Plus, Trash2 } from 'lucide-react'
+import { errorMessage } from '@/api/http-client'
 import { useProjectStore } from '@/stores/project-store'
+import { useToastStore } from '@/stores/toast-store'
 
 const EASE = [0.23, 1, 0.32, 1] as const
 
 export function ProjectDetailPage() {
-  const { projectId } = useParams<{ projectId: string }>()
+  const { projectId = '' } = useParams<{ projectId: string }>()
   const navigate = useNavigate()
-  const project = useProjectStore((s) => s.getProject(projectId ?? ''))
+  const project = useProjectStore((state) => state.getProject(projectId))
+  const status = useProjectStore((state) => state.status)
+  const error = useProjectStore((state) => state.error)
+  const loadProject = useProjectStore((state) => state.loadProject)
+  const createDiagram = useProjectStore((state) => state.createDiagram)
+  const removeDiagram = useProjectStore((state) => state.removeDiagram)
+  const addToast = useToastStore((state) => state.addToast)
+  const [isCreating, setIsCreating] = useState(false)
+
+  useEffect(() => {
+    if (projectId) {
+      void loadProject(projectId)
+    }
+  }, [loadProject, projectId])
+
+  async function handleCreateDiagram() {
+    if (!projectId || isCreating) return
+    setIsCreating(true)
+
+    try {
+      const diagram = await createDiagram(projectId, 'Untitled Diagram')
+      navigate(`/projects/${projectId}/diagram/${diagram.id}`)
+    } catch (requestError) {
+      addToast(errorMessage(requestError, 'Unable to create the diagram'), 'error')
+      setIsCreating(false)
+    }
+  }
+
+  async function handleDeleteDiagram(diagramId: string, diagramName: string) {
+    if (!window.confirm(`Delete diagram "${diagramName}"?`)) return
+    try {
+      await removeDiagram(projectId, diagramId)
+      addToast('Diagram deleted', 'success')
+    } catch (requestError) {
+      addToast(errorMessage(requestError, 'Unable to delete the diagram'), 'error')
+    }
+  }
+
+  function openDiagram(diagramId: string) {
+    navigate(`/projects/${projectId}/diagram/${diagramId}`)
+  }
+
+  if (!project && status === 'loading') {
+    return (
+      <div className="p-8 flex items-center gap-2 text-sm text-text-muted">
+        <Loader2 size={16} className="animate-spin" />
+        Loading project...
+      </div>
+    )
+  }
 
   if (!project) {
     return (
       <div className="p-8">
-        <p className="text-text-secondary">Project not found.</p>
+        <p className="text-danger mb-4">{error ?? 'Project not found.'}</p>
+        <button
+          onClick={() => void loadProject(projectId)}
+          className="px-4 py-2 border border-border rounded-lg text-sm text-text-secondary hover:text-text-primary hover:border-border-hover transition-colors"
+        >
+          Retry
+        </button>
       </div>
     )
   }
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
+    <div className="page-shell max-w-5xl">
       <motion.button
         initial={{ opacity: 0, x: -8 }}
         animate={{ opacity: 1, x: 0 }}
@@ -35,87 +93,83 @@ export function ProjectDetailPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: EASE }}
-        className="flex items-start justify-between mb-8"
+        className="page-heading"
       >
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">{project.name}</h1>
-          <p className="text-sm text-text-secondary mt-1">{project.description}</p>
-        </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm text-text-secondary hover:text-text-primary hover:border-border-hover transition-[color,border-color] duration-200">
-          <Settings2 size={15} />
-          Settings
-        </button>
+        <h1>{project.name}</h1>
+        <p>{project.description}</p>
       </motion.div>
-
-      <div className="grid grid-cols-3 gap-4 mb-8">
-        {[
-          { label: 'Provider', value: project.provider.toUpperCase() },
-          { label: 'Region', value: project.credentials.region },
-          { label: 'Status', value: project.status },
-        ].map((item, i) => (
-          <motion.div
-            key={item.label}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 + i * 0.06, ease: EASE }}
-            className="p-4 bg-surface-secondary border border-border rounded-xl transition-[border-color] duration-200 hover:border-border-hover"
-            style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
-          >
-            <p className="text-xs text-text-muted mb-1">{item.label}</p>
-            <p className="text-sm font-medium text-text-primary capitalize">{item.value}</p>
-          </motion.div>
-        ))}
-      </div>
 
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.3, ease: EASE }}
+        transition={{ duration: 0.4, delay: 0.15, ease: EASE }}
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-text-primary">Diagrams</h2>
           <button
-            onClick={() => navigate(`/projects/${project.id}/diagram/new`)}
-            className="flex items-center gap-2 px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-hover transition-[background-color,box-shadow] duration-200 shadow-lg shadow-accent/20 hover:shadow-xl hover:shadow-accent/30"
-            style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
+            onClick={() => void handleCreateDiagram()}
+            disabled={isCreating}
+            className="primary-button"
           >
-            <Plus size={15} />
+            {isCreating ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
             New Diagram
           </button>
         </div>
 
         {project.diagrams.length === 0 ? (
-          <div className="border border-border border-dashed rounded-xl p-12 flex flex-col items-center text-center">
+          <div className="border border-border border-dashed rounded-lg p-12 flex flex-col items-center text-center">
             <FileCode2 size={32} className="text-text-muted mb-3" />
             <p className="text-sm text-text-secondary mb-4">
               No diagrams yet. Create one to start designing your infrastructure.
             </p>
             <button
-              onClick={() => navigate(`/projects/${project.id}/diagram/new`)}
-              className="px-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent-hover transition-colors duration-200"
+              onClick={() => void handleCreateDiagram()}
+              disabled={isCreating}
+              className="primary-button"
             >
               Create Diagram
             </button>
           </div>
         ) : (
           <div className="space-y-2">
-            {project.diagrams.map((diagram, i) => (
+            {project.diagrams.map((diagram, index) => (
               <motion.div
                 key={diagram.id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.35 + i * 0.05, ease: EASE }}
-                onClick={() => navigate(`/projects/${project.id}/diagram/${diagram.id}`)}
-                className="flex items-center justify-between p-4 bg-surface-secondary border border-border rounded-xl cursor-pointer transition-[border-color,box-shadow] duration-200 hover:border-border-hover hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
-                style={{ transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)' }}
+                transition={{ duration: 0.35, delay: 0.2 + index * 0.05, ease: EASE }}
+                role="link"
+                tabIndex={0}
+                onClick={() => openDiagram(diagram.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    openDiagram(diagram.id)
+                  }
+                }}
+                className="group w-full flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-surface-secondary p-4 transition-[border-color,box-shadow] duration-200 hover:border-border-hover hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <FileCode2 size={18} className="text-accent" />
-                  <span className="text-sm font-medium text-text-primary">{diagram.name}</span>
+                  <span className="truncate text-sm font-medium text-text-primary">
+                    {diagram.name}
+                  </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-text-muted">
-                  <Calendar size={12} />
-                  {diagram.updatedAt ? new Date(diagram.updatedAt).toLocaleDateString() : '—'}
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-text-muted capitalize">
+                    {diagram.status.replaceAll('_', ' ').toLowerCase()}
+                  </span>
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      void handleDeleteDiagram(diagram.id, diagram.name)
+                    }}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    className="icon-button danger-icon-button opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                    title="Delete diagram"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </motion.div>
             ))}

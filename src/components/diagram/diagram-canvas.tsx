@@ -1,218 +1,307 @@
-import { useCallback, useRef, useEffect, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import {
-  ReactFlow,
+  addEdge,
+  applyEdgeChanges,
+  applyNodeChanges,
   Background,
   Controls,
   MiniMap,
-  addEdge,
-  useNodesState,
-  useEdgesState,
-  type Node,
-  type Edge,
+  MarkerType,
+  ReactFlow,
   type Connection,
-  type ReactFlowInstance,
-  type NodeChange,
   type EdgeChange,
+  type NodeChange,
+  type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { AwsResourceNode } from './aws-resource-node'
+import type { DiagramEdge, DiagramNode } from '@/types'
+import type { DiagramStatus, ValidationError } from '@/types'
+import { getResourceById } from '@/domain/aws-resources'
 import { useDiagramStore } from '@/stores/diagram-store'
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts'
-
-type AppNode = Node<{ label: string; icon: string; resourceType: string }>
-type AppEdge = Edge
+import { AwsResourceNode } from './aws-resource-node'
 
 const nodeTypes = { awsResource: AwsResourceNode }
 
 interface DiagramCanvasProps {
-  onNodeSelect: (node: AppNode | null) => void
+  onNodeSelect: (node: DiagramNode | null) => void
+  status: DiagramStatus
+  editable: boolean
 }
 
-export function DiagramCanvas({ onNodeSelect }: DiagramCanvasProps) {
+export function DiagramCanvas({ onNodeSelect, status, editable }: DiagramCanvasProps) {
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
-  const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<AppEdge>([])
-  const reactFlowInstance = useRef<ReactFlowInstance<AppNode, AppEdge> | null>(null)
+  const reactFlowInstance = useRef<ReactFlowInstance<DiagramNode, DiagramEdge> | null>(null)
+  const nodes = useDiagramStore((state) => state.nodes)
+  const edges = useDiagramStore((state) => state.edges)
+  const setNodes = useDiagramStore((state) => state.setNodes)
+  const setEdges = useDiagramStore((state) => state.setEdges)
+  const pushHistory = useDiagramStore((state) => state.pushHistory)
+  const undo = useDiagramStore((state) => state.undo)
+  const redo = useDiagramStore((state) => state.redo)
+  const deleteSelected = useDiagramStore((state) => state.deleteSelected)
+  const validationErrors = useDiagramStore((state) => state.validationErrors)
 
-  const storeNodes = useDiagramStore((s) => s.nodes)
-  const storeEdges = useDiagramStore((s) => s.edges)
-  const validationState = useDiagramStore((s) => s.validationState)
-  const storeSetNodes = useDiagramStore((s) => s.setNodes)
-  const storeSetEdges = useDiagramStore((s) => s.setEdges)
-  const setValidationState = useDiagramStore((s) => s.setValidationState)
-  const pushHistory = useDiagramStore((s) => s.pushHistory)
-  const undo = useDiagramStore((s) => s.undo)
-  const redo = useDiagramStore((s) => s.redo)
-  const deleteSelected = useDiagramStore((s) => s.deleteSelected)
+  const renderedEdges = useMemo(
+    () =>
+      edges.map((edge) => {
+        const appearance = edgeAppearance(status, edge, validationErrors)
+        return {
+          ...edge,
+          type: 'smoothstep',
+          animated: appearance.animated,
+          className: `diagram-edge diagram-edge-${appearance.kind}`,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: appearance.color,
+            width: 17,
+            height: 17,
+          },
+          pathOptions: {
+            borderRadius: 18,
+            offset: 22,
+          },
+          style: {
+            stroke: appearance.color,
+            strokeWidth: appearance.strokeWidth,
+            strokeDasharray: appearance.dash,
+          },
+        }
+      }),
+    [edges, status, validationErrors],
+  )
 
-  const isValidated = validationState === 'success'
-
-  // Sync store → local (for undo/redo triggering from toolbar)
-  useEffect(() => {
-    setNodes(storeNodes as AppNode[])
-  }, [storeNodes, setNodes])
-
-  useEffect(() => {
-    setEdges(storeEdges as AppEdge[])
-  }, [storeEdges, setEdges])
-
-  // Update edge appearance when validation state changes
-  useEffect(() => {
-    setEdges((eds) =>
-      eds.map((e) => ({
-        ...e,
-        type: 'smoothstep',
-        animated: !isValidated,
-        style: { stroke: isValidated ? '#22c55e' : '#6366f1', strokeWidth: 2 },
-      })),
-    )
-  }, [isValidated, setEdges])
-
-  // When nodes change locally (drag, select), sync selection to store
   const handleNodesChange = useCallback(
-    (changes: NodeChange<AppNode>[]) => {
-      onNodesChange(changes)
-
-      // After applying changes, sync to store on next tick so we get the updated nodes
-      requestAnimationFrame(() => {
-        // We need to read the latest nodes from the internal state
-        // setNodes gives us access via functional update
-        setNodes((currentNodes) => {
-          storeSetNodes(currentNodes)
-          return currentNodes
-        })
-      })
+    (changes: NodeChange<DiagramNode>[]) => {
+      const changesSemantics = changes.some(
+        (change) =>
+          change.type !== 'select' &&
+          change.type !== 'dimensions' &&
+          change.type !== 'position',
+      )
+      const changesLayout = changes.some((change) => change.type === 'position')
+      setNodes(
+        applyNodeChanges(changes, nodes),
+        changesSemantics || changesLayout,
+        changesSemantics,
+      )
     },
-    [onNodesChange, setNodes, storeSetNodes],
+    [nodes, setNodes],
   )
 
   const handleEdgesChange = useCallback(
-    (changes: EdgeChange<AppEdge>[]) => {
-      onEdgesChange(changes)
-      requestAnimationFrame(() => {
-        setEdges((currentEdges) => {
-          storeSetEdges(currentEdges)
-          return currentEdges
-        })
-      })
+    (changes: EdgeChange<DiagramEdge>[]) => {
+      const changesGraph = changes.some((change) => change.type !== 'select')
+      setEdges(applyEdgeChanges(changes, edges), changesGraph)
     },
-    [onEdgesChange, setEdges, storeSetEdges],
+    [edges, setEdges],
   )
 
   const onConnect = useCallback(
-    (params: Connection) => {
+    (connection: Connection) => {
+      if (!editable) return
       pushHistory()
-      setEdges((eds) => {
-        const updated = addEdge(params, eds)
-        storeSetEdges(updated)
-        return updated
-      })
-      setValidationState('idle')
+      setEdges(addEdge(connection, edges))
     },
-    [setEdges, pushHistory, storeSetEdges, setValidationState],
+    [editable, edges, pushHistory, setEdges],
   )
 
   const onDragOver = useCallback((event: React.DragEvent) => {
+    if (!editable) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-  }, [])
+  }, [editable])
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
+      if (!editable) return
       event.preventDefault()
+      const serializedResource = event.dataTransfer.getData('application/reactflow')
+      if (!serializedResource || !reactFlowInstance.current) return
 
-      const data = event.dataTransfer.getData('application/reactflow')
-      if (!data || !reactFlowInstance.current) return
-
-      const { resourceId, label, icon } = JSON.parse(data) as {
+      const resource = JSON.parse(serializedResource) as {
         resourceId: string
         label: string
         icon: string
       }
-
       const position = reactFlowInstance.current.screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       })
-
-      const newNode: AppNode = {
-        id: `${resourceId}-${Date.now()}`,
+      const newNode: DiagramNode = {
+        id: `${resource.resourceId}-${Date.now()}`,
         type: 'awsResource',
         position,
-        data: { label, icon, resourceType: resourceId },
+        data: {
+          label: resource.label,
+          icon: resource.icon,
+          resourceType: resource.resourceId,
+        },
       }
 
       pushHistory()
-      setNodes((nds) => {
-        const updated = [...nds, newNode]
-        storeSetNodes(updated)
-        return updated
-      })
-      setValidationState('idle')
+      setNodes([...nodes, newNode])
     },
-    [setNodes, pushHistory, storeSetNodes, setValidationState],
+    [editable, nodes, pushHistory, setNodes],
   )
-
-  const onInit = useCallback((instance: ReactFlowInstance<AppNode, AppEdge>) => {
-    reactFlowInstance.current = instance
-  }, [])
 
   const handleNodeClick = useCallback(
-    (_: React.MouseEvent, node: AppNode) => {
-      onNodeSelect(node)
-    },
+    (_event: React.MouseEvent, node: DiagramNode) => onNodeSelect(node),
     [onNodeSelect],
   )
-
-  const handlePaneClick = useCallback(() => {
-    onNodeSelect(null)
-  }, [onNodeSelect])
 
   const shortcuts = useMemo(
     () => ({
       'mod+z': undo,
       'mod+shift+z': redo,
       'mod+y': redo,
-      'backspace': () => { deleteSelected(); onNodeSelect(null) },
-      'delete': () => { deleteSelected(); onNodeSelect(null) },
+      backspace: () => {
+        if (!editable) return
+        deleteSelected()
+        onNodeSelect(null)
+      },
+      delete: () => {
+        if (!editable) return
+        deleteSelected()
+        onNodeSelect(null)
+      },
     }),
-    [undo, redo, deleteSelected, onNodeSelect],
+    [deleteSelected, editable, onNodeSelect, redo, undo],
   )
 
   useKeyboardShortcuts(shortcuts)
 
   return (
     <div ref={reactFlowWrapper} className="flex-1 h-full">
-      <ReactFlow<AppNode, AppEdge>
+      <ReactFlow<DiagramNode, DiagramEdge>
         nodes={nodes}
-        edges={edges}
+        edges={renderedEdges}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={onConnect}
-        onInit={onInit}
+        isValidConnection={(connection) =>
+          isConnectionAllowed(connection.source, connection.target, nodes)
+        }
+        onInit={(instance) => {
+          reactFlowInstance.current = instance
+        }}
         onDragOver={onDragOver}
         onDrop={onDrop}
         onNodeClick={handleNodeClick}
         onEdgeClick={() => onNodeSelect(null)}
-        onPaneClick={handlePaneClick}
+        onPaneClick={() => onNodeSelect(null)}
         nodeTypes={nodeTypes}
         proOptions={{ hideAttribution: true }}
         className="bg-surface"
-        defaultEdgeOptions={{
-          type: 'smoothstep',
-          animated: !isValidated,
-          style: { stroke: isValidated ? '#22c55e' : '#6366f1', strokeWidth: 2 },
-        }}
+        connectionLineStyle={{ stroke: '#3b9eff', strokeWidth: 2 }}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        edgesReconnectable={editable}
         edgesFocusable
-        edgesReconnectable
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode="Meta"
       >
-        <Background color="#2e3348" gap={20} size={1} />
+        <Background color="var(--th-border)" gap={20} size={1} />
         <Controls />
         <MiniMap pannable zoomable nodeStrokeWidth={1.5} />
       </ReactFlow>
     </div>
   )
+}
+
+interface EdgeAppearance {
+  kind: 'draft' | 'validating' | 'validated' | 'deploying' | 'deployed' | 'error'
+  color: string
+  dash?: string
+  animated: boolean
+  strokeWidth: number
+}
+
+function edgeAppearance(
+  status: DiagramStatus,
+  edge: DiagramEdge,
+  validationErrors: ValidationError[],
+): EdgeAppearance {
+  const errorNodeIds = new Set(validationErrors.map((error) => error.nodeId))
+  if (errorNodeIds.has(edge.source) || errorNodeIds.has(edge.target)) {
+    return {
+      kind: 'error',
+      color: '#ef4444',
+      dash: '5 5',
+      animated: false,
+      strokeWidth: 2.4,
+    }
+  }
+
+  if (status === 'VALIDATING') {
+    return {
+      kind: 'validating',
+      color: '#3b9eff',
+      animated: true,
+      strokeWidth: 2.2,
+    }
+  }
+  if (status === 'VALIDATED') {
+    return {
+      kind: 'validated',
+      color: '#3b9eff',
+      animated: false,
+      strokeWidth: 2.3,
+    }
+  }
+  if (status === 'DEPLOYING') {
+    return {
+      kind: 'deploying',
+      color: '#f59e0b',
+      animated: false,
+      strokeWidth: 2.5,
+    }
+  }
+  if (status === 'DEPLOYED') {
+    return {
+      kind: 'deployed',
+      color: '#22c55e',
+      animated: false,
+      strokeWidth: 2.4,
+    }
+  }
+  if (status === 'FAILED' && validationErrors.length === 0) {
+    return {
+      kind: 'validated',
+      color: '#3b9eff',
+      animated: false,
+      strokeWidth: 2.3,
+    }
+  }
+
+  return {
+    kind: 'draft',
+    color: '#718196',
+    dash: '7 6',
+    animated: false,
+    strokeWidth: 2,
+  }
+}
+
+function isConnectionAllowed(
+  sourceId: string | null,
+  targetId: string | null,
+  nodes: DiagramNode[],
+): boolean {
+  if (!sourceId || !targetId || sourceId === targetId) return false
+
+  const source = nodes.find((node) => node.id === sourceId)
+  const target = nodes.find((node) => node.id === targetId)
+  if (!source || !target) return false
+
+  const sourceType = getResourceById(source.data.resourceType)?.apiType
+  const targetType = getResourceById(target.data.resourceType)?.apiType
+  const allowedDependencies: Record<string, string[]> = {
+    aws_subnet: ['aws_vpc'],
+    aws_security_group: ['aws_vpc'],
+    aws_ec2_instance: ['aws_subnet', 'aws_security_group'],
+  }
+
+  return allowedDependencies[sourceType ?? '']?.includes(targetType ?? '') ?? false
 }

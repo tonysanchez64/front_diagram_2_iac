@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diagram2IaC logo concepts</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "IBM Plex Sans", Inter, system-ui, sans-serif;
+        background: #080d13;
+        color: #f2f7fb;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 56px; }
+      main { width: min(1120px, 100%); margin: 0 auto; }
+      h1 { font-size: 34px; letter-spacing: -1.4px; margin: 0; }
+      .intro { color: #8b9aab; line-height: 1.6; max-width: 680px; margin: 12px 0 36px; }
+      .grid { display: grid; gap: 18px; }
+      article { display: grid; grid-template-columns: 380px 1fr; gap: 28px; align-items: center; padding: 22px; border: 1px solid #253448; border-radius: 18px; background: #0d141d; }
+      article.recommended { border-color: #3b9eff; box-shadow: 0 0 0 1px rgba(59, 158, 255, .22); }
+      img { display: block; width: 360px; max-width: 100%; }
+      h2 { font-size: 18px; margin: 0 0 8px; }
+      p { color: #a5b2c1; font-size: 14px; line-height: 1.55; margin: 0; }
+      .tag { display: inline-block; margin-left: 8px; padding: 4px 8px; border-radius: 999px; color: #67b4ff; background: rgba(59,158,255,.12); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; vertical-align: 2px; }
+      @media (max-width: 760px) {
+        body { padding: 24px; }
+        article { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Diagram2IaC identity directions</h1>
+      <p class="intro">Three vector explorations based on the UI/UX audit. Each avoids generic cloud imagery and remains readable at small sizes.</p>
+      <div class="grid">
+        <article class="recommended">
+          <img src="topology-2.svg" alt="Topology 2 logo concept" />
+          <div>
+            <h2>A · Topology 2 <span class="tag">Recommended</span></h2>
+            <p>The graph path subtly forms a two and ends in a deployed node. It connects the product name with its central interaction.</p>
+          </div>
+        </article>
+        <article>
+          <img src="terminal.svg" alt="Terminal logo concept" />
+          <div>
+            <h2>B · Terminal compiler</h2>
+            <p>A compact developer-tool identity. Strong for CLI positioning, though less distinctive inside a visual editor.</p>
+          </div>
+        </article>
+        <article>
+          <img src="blueprint.svg" alt="Blueprint logo concept" />
+          <div>
+            <h2>C · Operational blueprint</h2>
+            <p>A stable application icon that stresses planning and validation, with a slightly more architectural character.</p>
+          </div>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

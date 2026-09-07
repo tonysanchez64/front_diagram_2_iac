@@ -1,213 +1,258 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, CheckCircle2, XCircle, Rocket, ShieldCheck, ArrowLeft, Save, Pencil, Undo2, Redo2, Trash2 } from 'lucide-react'
-import { useDiagramStore, type ValidationState } from '@/stores/diagram-store'
-import { validateDiagram } from '@/api/diagram-api'
+import {
+  ArrowLeft,
+  Blocks,
+  CheckCircle2,
+  Loader2,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
+  Redo2,
+  Save,
+  Trash2,
+  Undo2,
+} from 'lucide-react'
+import { errorMessage } from '@/api/http-client'
+import { useDiagramStore } from '@/stores/diagram-store'
 import { useToastStore } from '@/stores/toast-store'
+import type { DiagramStatus } from '@/types'
 
 interface DiagramToolbarProps {
   projectId: string
   diagramName: string
-  onNameChange: (name: string) => void
+  diagramStatus: DiagramStatus
+  isSaving: boolean
+  isValidating: boolean
+  deploymentsOpen: boolean
+  deploymentCount: number
+  onNameChange: (name: string) => Promise<void>
+  onSave: () => Promise<void>
+  onValidate: () => Promise<void>
+  onToggleResources: () => void
+  onToggleDeployments: () => void
 }
 
-export function DiagramToolbar({ projectId, diagramName, onNameChange }: DiagramToolbarProps) {
+export function DiagramToolbar({
+  projectId,
+  diagramName,
+  diagramStatus,
+  isSaving,
+  isValidating,
+  deploymentsOpen,
+  deploymentCount,
+  onNameChange,
+  onSave,
+  onValidate,
+  onToggleResources,
+  onToggleDeployments,
+}: DiagramToolbarProps) {
   const navigate = useNavigate()
   const [isEditing, setIsEditing] = useState(false)
+  const [isRenaming, setIsRenaming] = useState(false)
   const [editValue, setEditValue] = useState(diagramName)
-  const { nodes, edges, validationState, validationErrors, setValidationState, setValidationErrors, undo, redo, canUndo, canRedo, deleteSelected } =
-    useDiagramStore()
-  const addToast = useToastStore((s) => s.addToast)
-
-  const canDeploy = validationState === 'success'
-  const isValidating = validationState === 'validating'
-  const hasSelection = nodes.some((n) => n.selected) || edges.some((e) => e.selected)
+  const {
+    nodes,
+    edges,
+    dirty,
+    validationDirty,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    deleteSelected,
+  } = useDiagramStore()
+  const addToast = useToastStore((state) => state.addToast)
+  const hasSelection = nodes.some((node) => node.selected) || edges.some((edge) => edge.selected)
+  const editingLocked = ['VALIDATING', 'DEPLOYING'].includes(diagramStatus)
+  const canValidate =
+    !editingLocked &&
+    diagramStatus !== 'DEPLOYED' &&
+    !isValidating &&
+    nodes.length > 0
 
   function startEditing() {
     setEditValue(diagramName)
     setIsEditing(true)
   }
 
-  function commitRename() {
-    const trimmed = editValue.trim()
-    if (trimmed.length > 0 && trimmed !== diagramName) {
-      onNameChange(trimmed)
-    }
-    setIsEditing(false)
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Enter') commitRename()
-    if (e.key === 'Escape') setIsEditing(false)
-  }
-
-  async function handleValidate() {
-    if (nodes.length === 0) {
-      setValidationState('error')
-      setValidationErrors(['No resources on the canvas. Add at least one resource.'])
-      addToast('Add at least one resource before validating', 'error')
+  async function commitRename() {
+    if (isRenaming) return
+    const trimmedName = editValue.trim()
+    if (trimmedName.length < 3 || trimmedName === diagramName) {
+      setEditValue(diagramName)
+      setIsEditing(false)
       return
     }
 
-    setValidationState('validating')
-    setValidationErrors([])
-
+    setIsRenaming(true)
     try {
-      const result = await validateDiagram(projectId, nodes, edges)
-      if (result.valid) {
-        setValidationState('success')
-        addToast('Architecture validated successfully', 'success')
-      } else {
-        setValidationState('error')
-        setValidationErrors(result.errors.map((e) => e.message))
-        addToast(`Validation failed: ${result.errors.length} error${result.errors.length !== 1 ? 's' : ''} found`, 'error')
-      }
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      setValidationState('success')
-      addToast('Architecture validated successfully', 'success')
+      await onNameChange(trimmedName)
+      setIsEditing(false)
+    } catch (error) {
+      setEditValue(diagramName)
+      addToast(errorMessage(error, 'Unable to rename the diagram'), 'error')
+    } finally {
+      setIsRenaming(false)
     }
   }
 
-  function handleDeploy() {
-    if (!canDeploy) return
-    addToast('Deployment triggered successfully', 'success')
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      void commitRename()
+    }
+    if (event.key === 'Escape') {
+      setEditValue(diagramName)
+      setIsEditing(false)
+    }
   }
 
   function handleDelete() {
+    if (editingLocked) return
     deleteSelected()
     addToast('Selected resources removed', 'info')
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-2.5 bg-surface-secondary border-b border-border">
-      <div className="flex items-center gap-3">
+    <header className="diagram-toolbar">
+      <div className="diagram-toolbar-identity">
         <button
           onClick={() => navigate(`/projects/${projectId}`)}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-tertiary transition-colors duration-150"
+          className="icon-button"
+          title="Back to project"
         >
           <ArrowLeft size={16} />
-          <span className="text-xs font-medium">Back</span>
         </button>
 
-        <div className="w-px h-5 bg-border" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
-        {isEditing ? (
-          <input
-            autoFocus
-            type="text"
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={handleKeyDown}
-            className="text-sm font-semibold text-text-primary bg-surface-tertiary border border-accent rounded px-2 py-0.5 outline-none w-48"
-          />
-        ) : (
-          <button
-            onClick={startEditing}
-            className="flex items-center gap-1.5 group"
-          >
-            <h2 className="text-sm font-semibold text-text-primary">{diagramName}</h2>
-            <Pencil size={12} className="text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
-          </button>
-        )}
-
-        <span className="text-xs text-text-muted px-2 py-0.5 bg-surface-tertiary rounded">
-          {nodes.length} resource{nodes.length !== 1 && 's'}
-        </span>
-        <ValidationBadge state={validationState} errors={validationErrors} />
+        <div className="min-w-0">
+          {isEditing ? (
+            <div className="relative">
+              <input
+                autoFocus
+                type="text"
+                minLength={3}
+                maxLength={50}
+                value={editValue}
+                onChange={(event) => setEditValue(event.target.value)}
+                onBlur={() => void commitRename()}
+                onKeyDown={handleKeyDown}
+                disabled={isRenaming}
+                className="field-input h-8 w-48 py-1 text-sm font-semibold"
+              />
+              {isRenaming && (
+                <Loader2 size={12} className="absolute right-2 top-2 text-text-muted animate-spin" />
+              )}
+            </div>
+          ) : (
+            <button onClick={startEditing} className="group flex min-w-0 items-center gap-1.5">
+              <h1 className="truncate text-sm font-semibold text-text-primary">{diagramName}</h1>
+              <Pencil
+                size={12}
+                className="shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100"
+              />
+            </button>
+          )}
+          <div className="mt-0.5 flex items-center gap-2 text-[10px] text-text-muted">
+            <span>{nodes.length} resources</span>
+            <span>·</span>
+            <StatusBadge status={validationDirty ? 'DRAFT' : diagramStatus} />
+          </div>
+        </div>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="diagram-toolbar-actions">
         <button
-          onClick={undo}
-          disabled={!canUndo()}
-          title="Undo (Cmd+Z)"
-          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-tertiary disabled:opacity-30 disabled:hover:bg-transparent transition-colors duration-150"
+          type="button"
+          onClick={onToggleResources}
+          className="icon-button mobile-editor-action"
+          title="Resources"
         >
-          <Undo2 size={15} />
+          <Blocks size={16} />
         </button>
+        <div className="hidden items-center gap-1 lg:flex">
+          <button
+            onClick={undo}
+            disabled={editingLocked || !canUndo()}
+            title="Undo"
+            className="icon-button"
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            onClick={redo}
+            disabled={editingLocked || !canRedo()}
+            title="Redo"
+            className="icon-button"
+          >
+            <Redo2 size={15} />
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={editingLocked || !hasSelection}
+            title="Delete selected"
+            className="icon-button danger-icon-button"
+          >
+            <Trash2 size={15} />
+          </button>
+          <div className="mx-1 h-5 w-px bg-border" />
+        </div>
+
         <button
-          onClick={redo}
-          disabled={!canRedo()}
-          title="Redo (Cmd+Shift+Z)"
-          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-tertiary disabled:opacity-30 disabled:hover:bg-transparent transition-colors duration-150"
+          onClick={() => void onSave()}
+          disabled={editingLocked || isSaving || !dirty}
+          className="secondary-button"
         >
-          <Redo2 size={15} />
-        </button>
-        <button
-          onClick={handleDelete}
-          disabled={!hasSelection}
-          title="Delete selected (Backspace)"
-          className="p-2 rounded-lg text-text-secondary hover:text-danger hover:bg-danger-muted disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary transition-colors duration-150"
-        >
-          <Trash2 size={15} />
+          {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+          {isSaving ? 'Saving' : dirty ? 'Save' : 'Saved'}
         </button>
 
-        <div className="w-px h-5 bg-border mx-1" />
-
-        <button className="flex items-center gap-1.5 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-surface-tertiary rounded-lg text-xs font-medium transition-colors duration-150">
-          <Save size={14} />
-          Save
-        </button>
-
         <button
-          onClick={handleValidate}
-          disabled={isValidating}
-          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-xs font-medium rounded-lg hover:bg-accent-hover disabled:opacity-60 transition-colors duration-150"
+          onClick={() => void onValidate()}
+          disabled={!canValidate}
+          className="secondary-button"
         >
           {isValidating ? (
             <Loader2 size={14} className="animate-spin" />
           ) : (
-            <ShieldCheck size={14} />
+            <CheckCircle2 size={14} />
           )}
           Validate
         </button>
 
         <button
-          onClick={handleDeploy}
-          disabled={!canDeploy}
-          className="flex items-center gap-1.5 px-4 py-2 bg-success text-white text-xs font-medium rounded-lg hover:brightness-110 disabled:opacity-30 transition-all duration-150"
+          onClick={onToggleDeployments}
+          className={`secondary-button deployment-drawer-button ${
+            deploymentsOpen ? 'deployment-drawer-button-active' : ''
+          }`}
+          title={deploymentsOpen ? 'Close deployments' : 'Open deployments'}
         >
-          <Rocket size={14} />
-          Deploy
+          {deploymentsOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+          <span>Deployments</span>
+          {deploymentCount > 0 && (
+            <span className="deployment-count">{deploymentCount}</span>
+          )}
         </button>
       </div>
-    </div>
+    </header>
   )
 }
 
-function ValidationBadge({
-  state,
-  errors,
-}: {
-  state: ValidationState
-  errors: string[]
-}) {
-  if (state === 'idle') return null
-
-  if (state === 'validating') {
-    return (
-      <span className="flex items-center gap-1.5 text-xs text-text-muted">
-        <Loader2 size={12} className="animate-spin" />
-        Validating...
-      </span>
-    )
-  }
-
-  if (state === 'success') {
-    return (
-      <span className="flex items-center gap-1.5 text-xs text-success bg-success-muted px-2 py-0.5 rounded-full">
-        <CheckCircle2 size={12} />
-        Valid
-      </span>
-    )
-  }
+function StatusBadge({ status }: { status: DiagramStatus }) {
+  const className =
+    status === 'VALIDATED' || status === 'DEPLOYED'
+      ? 'status-badge-success'
+      : status === 'FAILED'
+        ? 'status-badge-danger'
+        : status === 'VALIDATING' || status === 'DEPLOYING'
+          ? 'status-badge-warning'
+          : 'status-badge-neutral'
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-danger bg-danger-muted px-2 py-0.5 rounded-full" title={errors.join('; ')}>
-      <XCircle size={12} />
-      {errors.length} error{errors.length !== 1 && 's'}
+    <span className={`status-badge ${className}`}>
+      {status.replaceAll('_', ' ').toLowerCase()}
     </span>
   )
 }
