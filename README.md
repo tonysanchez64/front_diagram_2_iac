@@ -24,10 +24,13 @@ Required Zitadel values:
 ```dotenv
 VITE_ZITADEL_AUTHORITY=https://your-instance.zitadel.cloud
 VITE_ZITADEL_CLIENT_ID=your-spa-client-id
-VITE_ZITADEL_API_SCOPE=your-api-audience-scope
+VITE_ZITADEL_API_SCOPE=urn:zitadel:iam:org:project:id:your-project-id:aud
 VITE_ZITADEL_REDIRECT_URI=http://localhost:5173/auth/callback
 VITE_ZITADEL_POST_LOGOUT_REDIRECT_URI=http://localhost:5173
 ```
+
+The public development client configuration is committed in `.env.development`.
+Use `.env.local` to override it without committing machine-specific values.
 
 The local Vite server proxies `/api` to `http://localhost:8080`. Use `VITE_API_BASE_URL` for a deployed API.
 

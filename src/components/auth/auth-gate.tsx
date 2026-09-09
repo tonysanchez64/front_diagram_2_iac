@@ -1,5 +1,5 @@
-import type { PropsWithChildren } from 'react'
-import { LogIn, ShieldCheck, Wrench } from 'lucide-react'
+import { useEffect, useRef, type PropsWithChildren } from 'react'
+import { ShieldCheck, Wrench } from 'lucide-react'
 import { isZitadelConfigured } from '@/auth/auth-config'
 import { useAppSession } from '@/auth/app-session'
 import { configureAuthorization } from '@/api/http-client'
@@ -16,6 +16,47 @@ export function AuthGate({ children }: PropsWithChildren) {
 
 function ConfiguredAuthGate({ children }: PropsWithChildren) {
   const session = useAppSession()
+  const reauthenticationStarted = useRef(false)
+  const loginStarted = useRef(false)
+  const { accessToken, isAuthenticated, signIn } = session
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      reauthenticationStarted.current = false
+      configureAuthorization(null)
+      return
+    }
+
+    configureAuthorization({
+      getAccessToken: () => accessToken,
+      onUnauthorized: () => {
+        if (reauthenticationStarted.current) return
+        reauthenticationStarted.current = true
+        void signIn().catch(() => {
+          reauthenticationStarted.current = false
+        })
+      },
+    })
+
+    return () => configureAuthorization(null)
+  }, [accessToken, isAuthenticated, signIn])
+
+  useEffect(() => {
+    if (
+      session.isLoading ||
+      session.activeNavigator ||
+      session.error ||
+      session.isAuthenticated ||
+      loginStarted.current
+    ) {
+      return
+    }
+
+    loginStarted.current = true
+    void session.signIn().catch(() => {
+      loginStarted.current = false
+    })
+  }, [session])
 
   if (session.isLoading || session.activeNavigator) {
     return (
@@ -47,37 +88,13 @@ function ConfiguredAuthGate({ children }: PropsWithChildren) {
   }
 
   if (!session.isAuthenticated) {
-    configureAuthorization(null)
     return (
       <AuthFrame>
-        <div className="auth-mark">
-          <ShieldCheck size={24} />
-        </div>
-        <div className="space-y-2 text-center">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-text-primary">
-            Infrastructure work starts here
-          </h1>
-          <p className="max-w-md text-sm leading-6 text-text-secondary">
-            Sign in with your administrator account to open projects, targets, and deployment history.
-          </p>
-        </div>
-        <button
-          onClick={() => void session.signIn()}
-          className="primary-button"
-        >
-          <LogIn size={16} />
-          Sign in with Zitadel
-        </button>
+        <div className="auth-spinner" />
+        <p className="text-sm text-text-secondary">Redirecting to login…</p>
       </AuthFrame>
     )
   }
-
-  configureAuthorization({
-    getAccessToken: () => session.accessToken,
-    onUnauthorized: () => {
-      void session.signIn()
-    },
-  })
 
   return children
 }

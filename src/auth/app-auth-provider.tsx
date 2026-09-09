@@ -20,6 +20,7 @@ export function AppAuthProvider({ children }: PropsWithChildren) {
           isAuthenticated: true,
           accessToken: 'demo-access-token',
           profile: {
+            sub: 'demo-admin',
             name: 'Antonio Sánchez',
             preferred_username: 'admin',
             email: 'admin@diagram2iac.local',
@@ -79,6 +80,7 @@ function OidcSessionBridge({ children }: PropsWithChildren) {
       error: auth.error,
       accessToken: auth.user?.access_token ?? null,
       profile: {
+        sub: stringClaim(auth.user?.profile.sub),
         name: stringClaim(auth.user?.profile.name),
         preferred_username: stringClaim(auth.user?.profile.preferred_username),
         email: stringClaim(auth.user?.profile.email),

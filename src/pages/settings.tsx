@@ -1,11 +1,11 @@
 import { Moon, ShieldCheck, Sun } from 'lucide-react'
-import { useAuth } from 'react-oidc-context'
+import { useAppSession } from '@/auth/app-session'
 import { useThemeStore } from '@/stores/theme-store'
 
 export function SettingsPage() {
-  const auth = useAuth()
+  const session = useAppSession()
   const { theme, toggle } = useThemeStore()
-  const profile = auth.user?.profile
+  const profile = session.profile
 
   return (
     <div className="page-shell max-w-4xl">
@@ -35,9 +35,9 @@ export function SettingsPage() {
             <p>Your identity and session are managed by Zitadel.</p>
           </div>
           <dl className="w-full max-w-sm space-y-3 text-sm">
-            <ProfileRow label="Name" value={claim(profile?.name) ?? 'Not provided'} />
-            <ProfileRow label="Email" value={claim(profile?.email) ?? 'Not provided'} />
-            <ProfileRow label="Subject" value={claim(profile?.sub) ?? 'Not provided'} mono />
+            <ProfileRow label="Name" value={profile.name ?? 'Not provided'} />
+            <ProfileRow label="Email" value={profile.email ?? 'Not provided'} />
+            <ProfileRow label="Subject" value={profile.sub ?? 'Not provided'} mono />
           </dl>
         </section>
 
@@ -72,8 +72,4 @@ function ProfileRow({
       </dd>
     </div>
   )
-}
-
-function claim(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
 }

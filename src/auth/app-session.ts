@@ -7,6 +7,7 @@ export interface AppSession {
   error?: Error
   accessToken: string | null
   profile: {
+    sub?: string
     name?: string
     preferred_username?: string
     email?: string
