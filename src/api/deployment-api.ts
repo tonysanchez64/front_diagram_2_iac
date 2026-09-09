@@ -1,27 +1,11 @@
 import type { Deployment, DeploymentLog, DeploymentStatus } from '@/types'
+import type {
+  ApiCreateDeploymentRequest,
+  ApiDeployment,
+  ApiDeploymentLogEntry,
+  ApiPaginatedResponse,
+} from './contracts'
 import { request } from './http-client'
-
-interface DeploymentDto {
-  id: number
-  diagram_id: number
-  target_id: number
-  provider_id: string
-  provider_operation_id?: string
-  status: string
-  status_reason: string
-  created_at: string
-  _links: Deployment['links']
-}
-
-interface DeploymentLogDto {
-  timestamp?: string
-  message: string
-  level?: string
-}
-
-interface PaginatedDto<T> {
-  data: T[] | null
-}
 
 function deploymentPath(projectId: string, diagramId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/diagrams/${encodeURIComponent(diagramId)}/deployments`
@@ -31,7 +15,7 @@ export async function listDeployments(
   projectId: string,
   diagramId: string,
 ): Promise<Deployment[]> {
-  const response = await request<PaginatedDto<DeploymentDto>>(
+  const response = await request<ApiPaginatedResponse<ApiDeployment>>(
     `${deploymentPath(projectId, diagramId)}?page=1&limit=100`,
   )
   return (response.data ?? [])
@@ -47,9 +31,10 @@ export async function createDeployment(
   diagramId: string,
   targetId: string,
 ): Promise<Deployment> {
-  const response = await request<DeploymentDto>(deploymentPath(projectId, diagramId), {
+  const payload: ApiCreateDeploymentRequest = { target_id: Number(targetId) }
+  const response = await request<ApiDeployment>(deploymentPath(projectId, diagramId), {
     method: 'POST',
-    body: JSON.stringify({ target_id: Number(targetId) }),
+    body: JSON.stringify(payload),
   })
   return toDeployment(response)
 }
@@ -59,7 +44,7 @@ export async function syncDeployment(
   diagramId: string,
   deploymentId: string,
 ): Promise<Deployment> {
-  const response = await request<DeploymentDto>(
+  const response = await request<ApiDeployment>(
     `${deploymentPath(projectId, diagramId)}/${encodeURIComponent(deploymentId)}/status`,
   )
   return toDeployment(response)
@@ -81,7 +66,7 @@ export async function destroyDeployment(
   diagramId: string,
   deploymentId: string,
 ): Promise<Deployment> {
-  const response = await request<DeploymentDto>(
+  const response = await request<ApiDeployment>(
     `${deploymentPath(projectId, diagramId)}/${encodeURIComponent(deploymentId)}/destroy`,
     { method: 'POST' },
   )
@@ -93,22 +78,31 @@ export async function getDeploymentLogs(
   diagramId: string,
   deploymentId: string,
 ): Promise<DeploymentLog[]> {
-  const response = await request<DeploymentLogDto[]>(
+  const response = await request<ApiDeploymentLogEntry[]>(
     `${deploymentPath(projectId, diagramId)}/${encodeURIComponent(deploymentId)}/logs`,
   )
-  return response.map((entry) => ({ ...entry }))
+  return response.map((entry) => ({
+    timestamp: entry.timestamp,
+    message: entry.message ?? '',
+    level: entry.level,
+  }))
 }
 
-function toDeployment(dto: DeploymentDto): Deployment {
+function toDeployment(dto: ApiDeployment): Deployment {
   return {
-    id: String(dto.id),
-    diagramId: String(dto.diagram_id),
-    targetId: String(dto.target_id),
-    providerId: dto.provider_id,
-    providerOperationId: dto.provider_operation_id ?? '',
-    status: dto.status as DeploymentStatus,
-    statusReason: dto.status_reason,
-    createdAt: dto.created_at,
-    links: dto._links,
+    id: String(dto.id ?? ''),
+    diagramId: String(dto.diagram_id ?? ''),
+    targetId: String(dto.target_id ?? ''),
+    providerId: dto.provider_id ?? '',
+    providerOperationId: (dto as { provider_operation_id?: string }).provider_operation_id ?? '',
+    status: (dto.status ?? 'UNKNOWN') as DeploymentStatus,
+    statusReason: dto.status_reason ?? '',
+    createdAt: dto.created_at ?? '',
+    links: {
+      self: dto._links?.self ?? '',
+      status: dto._links?.status ?? '',
+      logs: dto._links?.logs ?? '',
+      cancel: dto._links?.cancel,
+    },
   }
 }

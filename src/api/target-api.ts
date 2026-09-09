@@ -1,18 +1,12 @@
 import type { DeploymentTarget } from '@/types'
+import type {
+  ApiCreateTargetRequest,
+  ApiPaginatedResponse,
+  ApiRotateTargetCredentialsRequest,
+  ApiTarget,
+  ApiUpdateTargetRequest,
+} from './contracts'
 import { request } from './http-client'
-
-interface TargetDto {
-  id: number
-  createdAt: string
-  updatedAt: string
-  name: string
-  provider: string
-  region?: string
-}
-
-interface PaginatedDto<T> {
-  data: T[] | null
-}
 
 export interface RegisterTargetInput {
   name: string
@@ -22,25 +16,27 @@ export interface RegisterTargetInput {
 }
 
 export async function listTargets(): Promise<DeploymentTarget[]> {
-  const response = await request<PaginatedDto<TargetDto>>('/targets?page=1&limit=100')
+  const response = await request<ApiPaginatedResponse<ApiTarget>>('/targets?page=1&limit=100')
   return (response.data ?? []).map(toDeploymentTarget)
 }
 
 export async function registerTarget(
   input: RegisterTargetInput,
 ): Promise<DeploymentTarget> {
-  const response = await request<TargetDto>('/targets', {
+  const payload: ApiCreateTargetRequest = {
+    name: input.name,
+    provider: 'aws',
+    credentials: {
+      auth_type: 'aws_access_key',
+      access_key: input.accessKey,
+      secret_key: input.secretKey,
+      region: input.region,
+    },
+  }
+
+  const response = await request<ApiTarget>('/targets', {
     method: 'POST',
-    body: JSON.stringify({
-      name: input.name,
-      provider: 'aws',
-      credentials: {
-        auth_type: 'aws_access_key',
-        access_key: input.accessKey,
-        secret_key: input.secretKey,
-        region: input.region,
-      },
-    }),
+    body: JSON.stringify(payload),
   })
 
   return toDeploymentTarget(response)
@@ -53,9 +49,10 @@ export async function deleteTarget(targetId: string): Promise<void> {
 }
 
 export async function updateTarget(targetId: string, name: string): Promise<DeploymentTarget> {
-  const response = await request<TargetDto>(`/targets/${encodeURIComponent(targetId)}`, {
+  const payload: ApiUpdateTargetRequest = { name }
+  const response = await request<ApiTarget>(`/targets/${encodeURIComponent(targetId)}`, {
     method: 'PUT',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(payload),
   })
   return toDeploymentTarget(response)
 }
@@ -64,30 +61,32 @@ export async function rotateTargetCredentials(
   targetId: string,
   input: Omit<RegisterTargetInput, 'name'>,
 ): Promise<DeploymentTarget> {
-  const response = await request<TargetDto>(
+  const payload: ApiRotateTargetCredentialsRequest = {
+    credentials: {
+      auth_type: 'aws_access_key',
+      access_key: input.accessKey,
+      secret_key: input.secretKey,
+      region: input.region,
+    },
+  }
+
+  const response = await request<ApiTarget>(
     `/targets/${encodeURIComponent(targetId)}/rotate-credentials`,
     {
       method: 'POST',
-      body: JSON.stringify({
-        credentials: {
-          auth_type: 'aws_access_key',
-          access_key: input.accessKey,
-          secret_key: input.secretKey,
-          region: input.region,
-        },
-      }),
+      body: JSON.stringify(payload),
     },
   )
   return toDeploymentTarget(response)
 }
 
-function toDeploymentTarget(dto: TargetDto): DeploymentTarget {
+function toDeploymentTarget(dto: ApiTarget): DeploymentTarget {
   return {
-    id: String(dto.id),
-    name: dto.name,
-    provider: dto.provider,
+    id: String(dto.id ?? ''),
+    name: dto.name ?? '',
+    provider: String(dto.provider ?? 'aws'),
     region: dto.region ?? 'Unknown',
-    createdAt: dto.createdAt,
-    updatedAt: dto.updatedAt,
+    createdAt: dto.createdAt ?? '',
+    updatedAt: dto.updatedAt ?? '',
   }
 }

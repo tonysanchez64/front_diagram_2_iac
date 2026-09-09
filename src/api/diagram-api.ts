@@ -12,64 +12,38 @@ import type {
   DiagramStatus,
   ValidationResult,
 } from '@/types'
+import type {
+  ApiCreateDiagramRequest,
+  ApiDiagram,
+  ApiDiagramDataRequest,
+  ApiEdge,
+  ApiNode,
+  ApiPaginatedResponse,
+  ApiResourceType,
+  ApiUpdateDiagramMetadataRequest,
+  ApiValidationResult,
+} from './contracts'
 import { request } from './http-client'
 
-interface DiagramDto {
-  id: number
-  name: string
-  status: string
-  projectId: number
-  targetId?: number
-  nodes?: NodeDto[]
-  edges?: EdgeDto[]
-}
-
-interface NodeDto {
-  id: string
-  type: string
-  position: {
-    x: number
-    y: number
-  }
-  properties?: Record<string, unknown>
-}
-
-interface EdgeDto {
-  source_id: string
-  target_id: string
-}
-
-interface PaginatedDto<T> {
-  data: T[] | null
-}
-
-interface ValidationResultDto {
-  valid: boolean
-  errors: Array<{
-    node_id: string
-    type: string
-    message: string
-  }> | null
-}
-
 export async function listDiagrams(projectId: string): Promise<Diagram[]> {
-  const response = await request<PaginatedDto<DiagramDto>>(
+  const response = await request<ApiPaginatedResponse<ApiDiagram>>(
     `/projects/${encodeURIComponent(projectId)}/diagrams?page=1&limit=100`,
   )
   return (response.data ?? []).map(toDiagram)
 }
 
 export async function getDiagram(projectId: string, diagramId: string): Promise<Diagram> {
-  const response = await request<DiagramDto>(diagramPath(projectId, diagramId))
+  const response = await request<ApiDiagram>(diagramPath(projectId, diagramId))
   return toDiagram(response)
 }
 
 export async function createDiagram(projectId: string, name: string): Promise<Diagram> {
-  const response = await request<DiagramDto>(
+  const payload: ApiCreateDiagramRequest = { name }
+  const response = await request<ApiDiagram>(
     `/projects/${encodeURIComponent(projectId)}/diagrams`,
     {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
     },
   )
   return toDiagram(response)
@@ -80,9 +54,10 @@ export async function renameDiagram(
   diagramId: string,
   name: string,
 ): Promise<Diagram> {
-  const response = await request<DiagramDto>(diagramPath(projectId, diagramId), {
+  const payload: ApiUpdateDiagramMetadataRequest = { name }
+  const response = await request<ApiDiagram>(diagramPath(projectId, diagramId), {
     method: 'PATCH',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(payload),
   })
   return toDiagram(response)
 }
@@ -92,9 +67,10 @@ export async function assignDiagramTarget(
   diagramId: string,
   targetId: string,
 ): Promise<Diagram> {
-  const response = await request<DiagramDto>(diagramPath(projectId, diagramId), {
+  const payload: ApiUpdateDiagramMetadataRequest = { targetId: Number(targetId) }
+  const response = await request<ApiDiagram>(diagramPath(projectId, diagramId), {
     method: 'PATCH',
-    body: JSON.stringify({ targetId: Number(targetId) }),
+    body: JSON.stringify(payload),
   })
   return toDiagram(response)
 }
@@ -105,12 +81,13 @@ export async function saveDiagram(
   nodes: DiagramNode[],
   edges: DiagramEdge[],
 ): Promise<Diagram> {
-  const response = await request<DiagramDto>(`${diagramPath(projectId, diagramId)}/data`, {
+  const payload: ApiDiagramDataRequest = {
+    nodes: nodes.map(toNodeDto),
+    edges: edges.map(toEdgeDto),
+  }
+  const response = await request<ApiDiagram>(`${diagramPath(projectId, diagramId)}/data`, {
     method: 'PUT',
-    body: JSON.stringify({
-      nodes: nodes.map(toNodeDto),
-      edges: edges.map(toEdgeDto),
-    }),
+    body: JSON.stringify(payload),
   })
   return toDiagram(response)
 }
@@ -121,23 +98,24 @@ export async function validateDiagram(
   nodes: DiagramNode[],
   edges: DiagramEdge[],
 ): Promise<ValidationResult> {
-  const response = await request<ValidationResultDto>(
+  const payload: ApiDiagramDataRequest = {
+    nodes: nodes.map(toNodeDto),
+    edges: edges.map(toEdgeDto),
+  }
+  const response = await request<ApiValidationResult>(
     `${diagramPath(projectId, diagramId)}/validate`,
     {
       method: 'PUT',
-      body: JSON.stringify({
-        nodes: nodes.map(toNodeDto),
-        edges: edges.map(toEdgeDto),
-      }),
+      body: JSON.stringify(payload),
     },
   )
 
   return {
-    valid: response.valid,
+    valid: Boolean(response.valid),
     errors: (response.errors ?? []).map((error) => ({
-      nodeId: error.node_id,
-      type: error.type,
-      message: error.message,
+      nodeId: error.node_id ?? '',
+      type: error.type ?? '',
+      message: error.message ?? '',
     })),
   }
 }
@@ -152,20 +130,20 @@ function diagramPath(projectId: string, diagramId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/diagrams/${encodeURIComponent(diagramId)}`
 }
 
-function toDiagram(dto: DiagramDto): Diagram {
+function toDiagram(dto: ApiDiagram): Diagram {
   return {
-    id: String(dto.id),
-    projectId: String(dto.projectId),
-    name: dto.name,
-    status: dto.status as DiagramStatus,
-    targetId: dto.targetId === undefined ? null : String(dto.targetId),
+    id: String(dto.id ?? ''),
+    projectId: String(dto.projectId ?? ''),
+    name: dto.name ?? '',
+    status: (dto.status ?? 'DRAFT') as DiagramStatus,
+    targetId: dto.targetId === undefined || dto.targetId === null ? null : String(dto.targetId),
     nodes: (dto.nodes ?? []).map(toDiagramNode),
     edges: (dto.edges ?? []).map(toDiagramEdge),
   }
 }
 
-function toDiagramNode(dto: NodeDto): DiagramNode {
-  const properties = dto.properties ?? {}
+function toDiagramNode(dto: ApiNode): DiagramNode {
+  const properties = (dto.properties ?? {}) as Record<string, unknown>
   const legacyResourceId = stringProperty(properties, 'resourceType', '')
   const resource =
     getResourceByApiType(dto.type) ??
@@ -180,12 +158,15 @@ function toDiagramNode(dto: NodeDto): DiagramNode {
   return {
     id: dto.id,
     type: 'awsResource',
-    position: dto.position,
+    position: {
+      x: dto.position.x ?? 0,
+      y: dto.position.y ?? 0,
+    },
     data,
   }
 }
 
-function toDiagramEdge(dto: EdgeDto, index: number): DiagramEdge {
+function toDiagramEdge(dto: ApiEdge, index: number): DiagramEdge {
   return {
     id: `edge-${dto.source_id}-${dto.target_id}-${index}`,
     source: dto.source_id,
@@ -193,7 +174,7 @@ function toDiagramEdge(dto: EdgeDto, index: number): DiagramEdge {
   }
 }
 
-function toNodeDto(node: DiagramNode): NodeDto {
+function toNodeDto(node: DiagramNode): ApiNode {
   const resource = getResourceById(node.data.resourceType)
   if (!resource) {
     throw new Error(`Unsupported resource type: ${node.data.resourceType}`)
@@ -201,13 +182,13 @@ function toNodeDto(node: DiagramNode): NodeDto {
 
   return {
     id: node.id,
-    type: resource.apiType,
+    type: resource.apiType as ApiResourceType,
     position: node.position,
     properties: toApiProperties(resource, node.data),
   }
 }
 
-function toEdgeDto(edge: DiagramEdge): EdgeDto {
+function toEdgeDto(edge: DiagramEdge): ApiEdge {
   return {
     source_id: edge.source,
     target_id: edge.target,

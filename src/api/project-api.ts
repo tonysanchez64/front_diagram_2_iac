@@ -1,18 +1,11 @@
 import type { Project } from '@/types'
+import type {
+  ApiCreateProjectRequest,
+  ApiPaginatedResponse,
+  ApiProject,
+  ApiUpdateProjectRequest,
+} from './contracts'
 import { request } from './http-client'
-
-interface ProjectDto {
-  id: number
-  name: string
-  description: string
-}
-
-interface PaginatedDto<T> {
-  total: number
-  page: number
-  limit: number
-  data: T[] | null
-}
 
 export interface CreateProjectInput {
   name: string
@@ -20,19 +13,23 @@ export interface CreateProjectInput {
 }
 
 export async function listProjects(): Promise<Project[]> {
-  const response = await request<PaginatedDto<ProjectDto>>('/projects?page=1&limit=100')
+  const response = await request<ApiPaginatedResponse<ApiProject>>('/projects?page=1&limit=100')
   return (response.data ?? []).map(toProject)
 }
 
 export async function getProject(projectId: string): Promise<Project> {
-  const response = await request<ProjectDto>(`/projects/${encodeURIComponent(projectId)}`)
+  const response = await request<ApiProject>(`/projects/${encodeURIComponent(projectId)}`)
   return toProject(response)
 }
 
 export async function createProject(input: CreateProjectInput): Promise<Project> {
-  const response = await request<ProjectDto>('/projects', {
+  const payload: ApiCreateProjectRequest = {
+    name: input.name,
+    description: input.description,
+  }
+  const response = await request<ApiProject>('/projects', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify(payload),
   })
   return toProject(response)
 }
@@ -41,9 +38,13 @@ export async function updateProject(
   projectId: string,
   input: Partial<CreateProjectInput>,
 ): Promise<Project> {
-  const response = await request<ProjectDto>(`/projects/${encodeURIComponent(projectId)}`, {
+  const payload: ApiUpdateProjectRequest = {
+    name: input.name,
+    description: input.description,
+  }
+  const response = await request<ApiProject>(`/projects/${encodeURIComponent(projectId)}`, {
     method: 'PATCH',
-    body: JSON.stringify(input),
+    body: JSON.stringify(payload),
   })
   return toProject(response)
 }
@@ -54,11 +55,11 @@ export async function deleteProject(projectId: string): Promise<void> {
   })
 }
 
-function toProject(dto: ProjectDto): Project {
+function toProject(dto: ApiProject): Project {
   return {
-    id: String(dto.id),
-    name: dto.name,
-    description: dto.description,
+    id: String(dto.id ?? ''),
+    name: dto.name ?? '',
+    description: dto.description ?? '',
     diagrams: [],
   }
 }
