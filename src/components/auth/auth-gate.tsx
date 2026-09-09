@@ -1,5 +1,5 @@
-import { useEffect, useRef, type PropsWithChildren } from 'react'
-import { ShieldCheck, Wrench } from 'lucide-react'
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react'
+import { RefreshCw, ShieldAlert, ShieldCheck, Wrench } from 'lucide-react'
 import { isZitadelConfigured } from '@/auth/auth-config'
 import { useAppSession } from '@/auth/app-session'
 import { configureAuthorization } from '@/api/http-client'
@@ -16,33 +16,28 @@ export function AuthGate({ children }: PropsWithChildren) {
 
 function ConfiguredAuthGate({ children }: PropsWithChildren) {
   const session = useAppSession()
-  const reauthenticationStarted = useRef(false)
+  const [authFailure, setAuthFailure] = useState<string | null>(null)
   const loginStarted = useRef(false)
-  const { accessToken, isAuthenticated, signIn } = session
+  const { accessToken, isAuthenticated, signIn, signOut } = session
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      reauthenticationStarted.current = false
-      configureAuthorization(null)
-      return
-    }
-
+  if (isAuthenticated && accessToken) {
     configureAuthorization({
       getAccessToken: () => accessToken,
-      onUnauthorized: () => {
-        if (reauthenticationStarted.current) return
-        reauthenticationStarted.current = true
-        void signIn().catch(() => {
-          reauthenticationStarted.current = false
-        })
+      onUnauthorized: (reason) => {
+        setAuthFailure(
+          reason
+            ? `Backend returned 401: "${reason}".`
+            : 'The backend rejected your authorization token (401 Unauthorized).',
+        )
       },
     })
-
-    return () => configureAuthorization(null)
-  }, [accessToken, isAuthenticated, signIn])
+  } else if (!isAuthenticated) {
+    configureAuthorization(null)
+  }
 
   useEffect(() => {
     if (
+      authFailure ||
       session.isLoading ||
       session.activeNavigator ||
       session.error ||
@@ -56,7 +51,33 @@ function ConfiguredAuthGate({ children }: PropsWithChildren) {
     void session.signIn().catch(() => {
       loginStarted.current = false
     })
-  }, [session])
+  }, [session, authFailure])
+
+  if (authFailure) {
+    return (
+      <AuthFrame>
+        <div className="auth-mark auth-mark-danger">
+          <ShieldAlert size={24} />
+        </div>
+        <h1 className="text-xl font-semibold text-text-primary">Backend Authorization Failed</h1>
+        <p className="max-w-md text-center text-sm text-text-secondary leading-relaxed">
+          {authFailure}
+        </p>
+        <div className="flex gap-3 mt-4">
+          <button
+            onClick={() => {
+              setAuthFailure(null)
+              void signOut().then(() => signIn())
+            }}
+            className="primary-button"
+          >
+            <RefreshCw size={14} />
+            Re-authenticate with Zitadel
+          </button>
+        </div>
+      </AuthFrame>
+    )
+  }
 
   if (session.isLoading || session.activeNavigator) {
     return (

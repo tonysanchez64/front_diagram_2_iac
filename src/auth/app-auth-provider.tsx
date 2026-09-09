@@ -78,7 +78,7 @@ function OidcSessionBridge({ children }: PropsWithChildren) {
       isAuthenticated: auth.isAuthenticated,
       activeNavigator: auth.activeNavigator,
       error: auth.error,
-      accessToken: auth.user?.access_token ?? null,
+      accessToken: (auth.user?.access_token || auth.user?.id_token) ?? null,
       profile: {
         sub: stringClaim(auth.user?.profile.sub),
         name: stringClaim(auth.user?.profile.name),

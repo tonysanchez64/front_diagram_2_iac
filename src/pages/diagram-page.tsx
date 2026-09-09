@@ -9,6 +9,7 @@ import {
   validateDiagram,
 } from '@/api/diagram-api'
 import { errorMessage } from '@/api/http-client'
+import { validateLocalDiagram } from '@/domain/diagram-validation'
 import { DiagramEditor } from '@/components/diagram/diagram-editor'
 import { useDeploymentStore } from '@/stores/deployment-store'
 import { useDiagramStore } from '@/stores/diagram-store'
@@ -135,8 +136,25 @@ export function DiagramPage() {
     setValidationErrors([])
 
     try {
-      await persistGraph(false)
       const { nodes, edges } = useDiagramStore.getState()
+
+      // 1. Client-side pre-validation: Block request if local rules fail
+      const localResult = validateLocalDiagram(nodes, edges)
+      if (!localResult.valid) {
+        setValidationErrors(localResult.errors)
+        markValidationChecked()
+        setDiagram((current) =>
+          current ? { ...current, status: 'FAILED' } : current,
+        )
+        addToast(
+          `${localResult.errors.length} validation issue${localResult.errors.length === 1 ? '' : 's'} found. Fix them before validating with the backend.`,
+          'error',
+        )
+        return
+      }
+
+      // 2. Persist graph and run canonical backend validation
+      await persistGraph(false)
       const result = await validateDiagram(projectId, diagramId, nodes, edges)
       setValidationErrors(result.errors)
       markValidationChecked()

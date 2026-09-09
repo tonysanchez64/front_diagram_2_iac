@@ -9,7 +9,7 @@ interface ErrorPayload {
 
 interface AuthorizationConfig {
   getAccessToken: () => string | null
-  onUnauthorized?: () => void
+  onUnauthorized?: (reason?: string) => void
 }
 
 let authorizationConfig: AuthorizationConfig | null = null
@@ -50,7 +50,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   if (!response.ok) {
     const payload = await readJson<ErrorPayload>(response)
     if (response.status === 401) {
-      authorizationConfig?.onUnauthorized?.()
+      authorizationConfig?.onUnauthorized?.(payload?.error)
     }
     throw new ApiError(response.status, payload?.error ?? `Request failed (${response.status})`)
   }
